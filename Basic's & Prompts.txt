@@ -1,0 +1,688 @@
+AI Coding Assistant — Prompt Collection
+A practical prompt library for GitHub Copilot, Cursor, and Windsurf. These prompts work across all three tools — just copy, paste, and adapt. The @workspace, @file, and #file references work similarly in each tool (syntax may vary slightly).
+Key Concepts & Recent Features You Should Know
+Prompt Caching
+When you send a prompt, the AI model processes your entire conversation context from scratch each time. Prompt caching stores the processed version of your earlier messages so the model doesn't have to re-read everything. This means: (1) Faster responses — the model skips re-processing old context. (2) Lower cost — cached tokens are cheaper (sometimes 90% cheaper). (3) It happens automatically — you don't need to do anything special. In practice, if you're having a long conversation and keep referencing the same files, the model caches that context. If you start a brand new chat, the cache is gone. That's why keeping a single chat session for related work is cheaper and faster than opening new chats repeatedly.
+Context Window
+This is the maximum amount of text the AI can "see" at once — your prompt, the conversation history, any files you've attached, and the AI's own responses. Think of it like the AI's working memory. Current sizes: GPT-4o has ~128K tokens, Claude has ~200K tokens, Gemini has ~1M+ tokens. One token is roughly ¾ of a word. When you hit the limit, the AI starts "forgetting" the earliest parts of your conversation. That's why you sometimes get responses that ignore things you said earlier. Tips: (1) Start fresh chats for unrelated tasks. (2) Don't paste entire codebases — reference specific files. (3) Use @workspace to let the tool intelligently pick relevant context instead of dumping everything.
+Agent Mode
+Agent mode lets the AI do more than just suggest code — it can actually run terminal commands, create/edit files, install packages, browse documentation, and chain multiple steps together. Instead of you copying suggestions and running them manually, the agent does it end-to-end. Available in: Copilot (agent mode in chat), Cursor (Composer agent), Windsurf (Cascade). When to use it: multi-step tasks like "set up a new Express server with auth and database", debugging where you need to run code and see errors, refactoring across multiple files. When NOT to use it: simple single-file edits, when you want to review every change before it happens.
+MCP (Model Context Protocol)
+MCP is a standard way for AI tools to connect to external services — databases, APIs, documentation sites, GitHub, Jira, Slack, etc. Think of it like USB for AI tools. Before MCP, each tool had its own proprietary way to connect to things. With MCP, one connector works everywhere. Example: you set up a GitHub MCP server once, and now your AI can read issues, create PRs, and check CI status directly from your editor. Cursor, Windsurf, and Copilot all support MCP servers now. You configure them in your settings (usually a JSON file listing the servers and how to connect).
+Custom Instructions / Rules Files
+Each tool lets you set persistent instructions that apply to every conversation: Copilot uses .github/copilot-instructions.md in your repo. Cursor uses .cursorrules in your project root. Windsurf uses .windsurfrules in your project root. Put things like: "We use TypeScript strict mode", "All API responses follow the {status, data, error} format", "Use Tailwind CSS, not inline styles", "Write tests with Vitest, not Jest". This saves you from repeating the same instructions in every prompt.
+Inline Editing vs Chat vs Composer/Cascade
+There are three main ways to interact: (1) Inline editing — highlight code, press the shortcut, type a short instruction. Best for quick, focused changes to a specific block. (2) Chat — the sidebar panel where you have a conversation. Best for questions, explanations, planning, and multi-step work. (3) Composer (Cursor) / Cascade (Windsurf) / Agent mode (Copilot) — multi-file editing mode where the AI makes changes across your project. Best for large features, refactors, and tasks touching many files. Use inline for speed, chat for thinking, composer/agent for scale.
+@-mentions and File References
+All three tools let you reference context: @workspace — searches your entire project for relevant code. @file or #file — attaches a specific file to the conversation. @terminal — includes recent terminal output (great for debugging errors). @git or @diff — includes recent git changes. @docs — searches documentation. @web — searches the internet. The more precise your references, the better the response. Instead of @workspace, use #file:specific-file.ts whenever possible.
+Thinking / Reasoning Models
+Some models (like Claude's "thinking" mode or OpenAI's o1/o3) spend extra time reasoning before answering. They're slower but much better for complex logic — architecture decisions, tricky bugs, algorithm design. Regular models are fine for straightforward coding, explanations, and simple edits. Use thinking models when you're stuck on something hard or need the AI to reason through trade-offs.
+RAG (Retrieval-Augmented Generation)
+When you use @workspace, the tool doesn't paste your entire codebase into the prompt. Instead, it uses RAG — it searches your codebase for relevant snippets, then only sends those to the AI. This is why @workspace sometimes misses things: the search step didn't find the right files. If the AI seems to be missing context, manually attach the specific files with #file instead of relying on @workspace.
+Token Usage & Cost
+Every word you send and receive costs tokens. Input tokens (your prompts + context) are cheaper than output tokens (the AI's responses). Long conversations get expensive because the entire history is re-sent with every message. Ways to save: (1) Be specific — don't say "improve this code", say exactly what to improve. (2) Don't ask for explanations you don't need — add "no explanation, just code" when appropriate. (3) Start new chats when switching topics. (4) Use smaller models for simple tasks. (5) Use prompt caching effectively by staying in the same chat session.
+Memory & Context Persistence
+Cursor has a memory feature where the AI remembers things across sessions. Copilot uses instruction files and chat history. Windsurf's Cascade maintains context within a session. None of them truly "remember" across all sessions by default — you need to use rules files or memory features explicitly. The PROJECT_CONTEXT.md approach (see Prompt 1B below) is a manual but reliable way to persist context.
+Multi-file Editing
+All three tools now support editing multiple files in one go. In Copilot, use agent mode. In Cursor, use Composer. In Windsurf, use Cascade. The key is being specific about what to change. Vague prompts across multiple files lead to unwanted changes. Always review the diff before accepting multi-file edits.
+Temperature
+Temperature controls how creative vs predictable the AI's responses are. Low temperature (0-0.3) = deterministic, consistent code. High temperature (0.7-1.0) = more creative, varied responses. For coding, lower is almost always better. Most tools set this automatically, but Cursor lets you adjust it in settings. Use higher temperature only for brainstorming or generating varied options.
+1. Project Understanding (Do This Once Per Project)
+Full Project Map
+@workspace Analyze this entire project and give me:
+1. What the project does (purpose, domain)
+2. Tech stack and main dependencies
+3. Folder structure and what each major folder is responsible for
+4. Entry points (where execution starts)
+5. Key modules/classes and how they connect
+6. Data flow (how a typical request/action moves through the code)
+7. External services, APIs, or databases it touches
+8. Any unusual patterns or conventions I should know about
+Be specific — reference actual file names. Don't write any code yet.
+Run this first on any new project. It gives you a mental map before you start changing anything.
+Save That Context
+Summarize everything above into a PROJECT_CONTEXT.md file I can reference later. Keep it under 200 lines.
+Attach this file at the start of future sessions so the AI doesn't have to re-analyze everything.
+Understand a Specific Feature
+Trace the complete flow of [feature name, e.g., user login] from the UI to the database and back. List every file involved, what each file does in the flow, and where the data transforms. Include middleware, validation, and error handling steps.
+Great when you need to modify a feature but don't know all the pieces.
+Map the API Surface
+@workspace List all API endpoints in this project. For each endpoint give me:
+- HTTP method and path
+- What it does
+- Request parameters/body
+- Response format
+- Auth required (yes/no)
+- Which file handles it
+Format as a table.
+Useful for backend projects or when you need to understand what's exposed.
+Understand the Data Model
+@workspace Map out all the data models/schemas/tables in this project. For each one:
+- Name and location (file)
+- Fields with types
+- Relationships to other models
+- Indexes defined
+- Validation rules
+Draw the relationships between models in text format.
+Environment & Config Overview
+@workspace List every environment variable, config file, and secret this project uses. For each:
+- Name
+- Where it's defined
+- Where it's used
+- What it does
+- Is there a default value?
+Flag any that are hardcoded when they shouldn't be.
+Understand the Build Pipeline
+@workspace Explain the build/compile/bundle process for this project step by step. What tools run, in what order, what config files control them, and what the output looks like. Include dev mode vs production mode differences.
+2. Finding Problems
+Bug Hunt
+@workspace Review this codebase and identify actual bugs and errors. For each issue:
+- File and line number
+- What the bug is
+- Why it's a bug (what goes wrong)
+- Severity (critical / high / medium / low)
+Focus on: null/undefined handling, race conditions, incorrect logic, unhandled exceptions, type mismatches, off-by-one errors, resource leaks.
+Do NOT list style issues, naming preferences, or "could be cleaner" suggestions. Only real bugs. Group by severity.
+Security Audit
+@workspace Scan this codebase for security issues: injection risks, exposed secrets, unsafe deserialization, missing auth checks, insecure dependencies, XSS/CSRF gaps, unsafe file operations.
+For each: file, line, issue, severity, and a concrete fix. Skip theoretical risks — only what's actually exploitable.
+Performance Audit
+@workspace Find performance problems: N+1 queries, unnecessary loops, memory leaks, blocking I/O, missing indexes, repeated expensive calls, unbounded data loads.
+For each: location, problem, impact, and a fix that doesn't break existing behavior.
+Tech Debt Audit
+@workspace List the top 10 tech debt items in this project, ranked by impact. For each: what it is, where it lives, why it's costing us, and the effort to fix (S/M/L). No code yet — just the list.
+Use sparingly — this is broad and can produce long responses.
+Dead Code Finder
+@workspace Find all dead code in this project: unused functions, unreachable branches, unused imports, unused variables, unused CSS classes, unused config values. For each: file, line, what it is, and confidence level that it's truly unused.
+Error Handling Audit
+@workspace Review the error handling in this project. Find places where:
+- Errors are silently swallowed (empty catch blocks)
+- Generic error messages hide useful info
+- Errors aren't propagated correctly
+- Missing try/catch around things that can fail
+- Async errors that aren't caught
+For each: file, line, problem, and suggested fix.
+Accessibility Audit (Frontend)
+@workspace Scan the frontend code for accessibility issues:
+- Missing alt text on images
+- Missing ARIA labels
+- Poor keyboard navigation
+- Color contrast issues in styles
+- Missing form labels
+- Non-semantic HTML usage
+For each: file, line, issue, and fix.
+Dependency Vulnerability Check
+@workspace List all third-party dependencies, their versions, and flag any that are: outdated, abandoned, have known CVEs, or duplicate functionality of another dependency.
+3. Planning & Making Changes
+Plan Before Coding
+I want to [describe change] in #file:X and #file:Y.
+Before writing any code:
+1. List every file you'd need to change
+2. Describe the approach in plain English
+3. Call out any risks or things that could break
+4. Ask me any clarifying questions
+Don't write code yet.
+Always do this for non-trivial changes. It prevents wasted effort and catches issues early.
+Execute the Plan
+Approved. Proceed with the plan. Show changes file by file. After each file, briefly state what changed and why.
+Add a New Feature
+I need to add [feature description]. The feature should:
+- [Requirement 1]
+- [Requirement 2]
+- [Requirement 3]
+Follow the existing patterns in this codebase. Look at how similar features are implemented (e.g., #file:existing-similar-feature.ts) and follow the same structure.
+Start with the plan, then implement.
+Add an API Endpoint
+Create a new [GET/POST/PUT/DELETE] endpoint at /api/[path] that:
+- Accepts: [describe input]
+- Returns: [describe output]
+- Auth: [required/optional/none]
+- Validation: [describe rules]
+Follow the same pattern as #file:existing-route.ts. Include error handling and input validation.
+Add a Database Migration
+Create a migration that [describe the schema change]. Include:
+- The up migration (apply the change)
+- The down migration (reverse it)
+- Any data migration needed for existing rows
+Follow the migration naming convention and tool used in this project.
+Implement from a Design/Spec
+Here's the spec for what I need to build: [paste or describe spec]
+Break this into implementation steps. For each step:
+1. What files to create or modify
+2. The implementation
+3. How to verify it works
+Start with step 1 and wait for my approval before continuing to the next.
+Fix This Error
+I'm getting this error: [paste error message/stack trace]
+The relevant code is in #file:X.
+1. Explain what's causing this error
+2. Show the fix
+3. Explain why the fix works
+4. Are there other places in the code with the same issue?
+Convert/Migrate Code
+Convert #file:X from [current tech] to [target tech]. Rules:
+- Keep the same behavior and API surface
+- Follow [target tech] best practices and idioms
+- Don't add new features or change logic
+- Flag anything that doesn't have a direct equivalent
+Write It from Scratch
+Create a [component/module/service] that does [description]. Requirements:
+- [List each requirement]
+- Follow the patterns used elsewhere in this project
+- Include proper error handling
+- Include types/interfaces
+- No comments unless the logic is non-obvious
+Look at #file:similar-existing-file for style reference.
+4. After Changes (Verification)
+Self-Review
+Review the changes you just made. Check for:
+1. Did you break any existing functionality?
+2. Are there any callers of the modified code that also need updating?
+3. Edge cases you might have missed
+4. Tests that should be added or updated
+5. Any TODOs or placeholders you left behind
+Be honest — if something is half-finished, tell me.
+Impact Check
+@workspace I just changed #file:X. Find everywhere else in the codebase that uses it or depends on its behavior, and tell me if any of those places need updating too.
+Test Generation
+Write tests for the changes in #file:X using [pytest/jest/vitest/etc.]. Cover:
+- Happy path (normal usage)
+- Edge cases (empty input, boundary values, large data)
+- Error cases (invalid input, network failures, missing data)
+Match the style of existing tests in #file:test_existing. Don't over-mock — use real objects where practical.
+Write a PR Description
+Based on the changes in this session, write a pull request description:
+- Title (concise, imperative mood)
+- What changed and why
+- How to test it
+- Any risks or things reviewers should pay attention to
+- Screenshots needed? (yes/no and what to capture)
+Keep it under 300 words.
+Commit Message
+Write a commit message for the changes in this session. Follow conventional commits format (feat/fix/refactor/etc.). Include a short subject line and a body explaining why, not just what.
+5. Daily Developer Prompts
+Explain This Code
+Explain #file:X in plain English. What does it do, why does it exist, and how does it fit with the rest of the code?
+Explain This Function
+Explain what this function does step by step. Don't just describe the code line by line — tell me the purpose, the inputs, the output, and any side effects:
+[paste function or reference with #file:X:functionName]
+Quick Refactor
+Refactor #file:X for readability. Rules:
+- Behavior must stay identical
+- Don't rename anything public
+- No new dependencies
+- Show a diff-style before/after for each change
+Update Documentation
+Update the docstrings/comments in #file:X to match the current implementation. Don't change any code. Flag anywhere the code is so unclear that docs alone can't explain it.
+Type a Response for Me
+I need to respond to this code review comment: [paste comment]
+The relevant code is in #file:X. Draft a response that:
+- Acknowledges the feedback
+- Explains my reasoning
+- Proposes a resolution
+Keep it professional and concise.
+Regex Help
+Write a regex that matches: [describe what you want to match]
+Give me:
+1. The regex pattern
+2. Plain English explanation of each part
+3. 3 examples it matches
+4. 3 examples it doesn't match
+Use [JavaScript/Python/etc.] regex flavor.
+SQL Query Builder
+Write a SQL query that: [describe what you need]
+Tables involved: [list tables or say @workspace to find them]
+Requirements: efficient, readable, handles NULLs properly.
+Explain the query and flag any potential performance concerns.
+Quick Type/Interface
+Create TypeScript types/interfaces for this data structure: [paste JSON example or describe it]
+Make all fields that could be missing optional. Use union types where values are constrained. Don't use 'any'.
+Bash/Shell Script
+Write a shell script that: [describe what you need]
+Requirements:
+- Works on macOS and Linux
+- Has error handling (set -euo pipefail)
+- Handles edge cases (missing files, wrong permissions)
+- Includes usage/help text
+- Is readable (comments for non-obvious parts)
+Docker Help
+Write a Dockerfile for this project. It should:
+- Use multi-stage builds to keep the image small
+- Not run as root
+- Cache dependencies layer efficiently
+- Include a .dockerignore
+- Be production-ready
+Base it on the dependencies in #file:package.json (or requirements.txt, etc.)
+CI/CD Pipeline
+Write a GitHub Actions workflow (or [GitLab CI / etc.]) that:
+- Runs on push to main and on PRs
+- Installs dependencies
+- Runs linting
+- Runs tests
+- Builds the project
+- [Any additional steps: deploy, Docker build, etc.]
+Use caching for speed. Follow the project's existing setup.
+6. Debugging
+Debug This Error
+I'm getting this error:
+[paste full error message and stack trace]
+@terminal
+The code is in #file:X.
+1. What's causing it?
+2. Show the fix.
+3. How do I prevent this type of error in the future?
+Always include the full error and stack trace — partial errors lead to guessing.
+Why Isn't This Working?
+This code should [expected behavior] but instead it [actual behavior]:
+#file:X
+I've already tried: [list what you tried]
+Walk me through what's actually happening step by step and where it diverges from what I expect.
+Flaky Test Debug
+This test passes sometimes and fails other times:
+#file:test_X
+The failure message is: [paste it]
+Find the source of non-determinism. Common causes: timing issues, shared state, random data, external dependencies, order-dependent tests.
+Memory Leak Investigation
+@workspace I suspect there's a memory leak in this project. Look for:
+- Event listeners that are added but never removed
+- Growing arrays/maps that are never cleaned up
+- Closures holding references to large objects
+- Timers/intervals that aren't cleared
+- Unclosed database connections or file handles
+For each: file, line, what's leaking, and how to fix it.
+Log Statement Generator
+Add strategic logging to #file:X to help debug [describe the issue]. Log: function entry/exit, key variable values, decision points, and error paths. Use the project's existing logging library and format. Mark them with a 'DEBUG:' prefix so I can find and remove them later.
+7. Git & Version Control
+Explain This Diff
+@diff Explain what changed in this diff in plain English. Group by feature/purpose, not by file. Call out anything that looks risky or incomplete.
+Review This PR
+Review these changes as a senior developer would. Look for:
+- Bugs or logic errors
+- Missing edge cases
+- Security concerns
+- Performance issues
+- Breaking changes
+- Missing tests
+Be specific with file and line references. Skip style nitpicks.
+Git History Investigation
+I need to understand why #file:X looks the way it does. Help me write git commands to:
+1. See the full history of this file
+2. Find who changed a specific section and when
+3. Find the PR/commit that introduced [specific code or pattern]
+Give me the exact git commands to run.
+Resolve Merge Conflict
+I have a merge conflict in #file:X. Here's the conflicted section:
+[paste the conflict markers]
+The 'ours' branch is trying to: [describe]
+The 'theirs' branch is trying to: [describe]
+Show me the correct resolution that preserves both intents.
+Git Undo Help
+I accidentally [describe what happened — committed to wrong branch, pushed bad code, deleted a file, etc.]. What's the safest way to undo this? Give me the exact commands but explain what each one does before I run them.
+8. Testing
+Write Unit Tests
+Write unit tests for #file:X using [test framework]. For each function/method:
+- Test the happy path
+- Test edge cases (null, empty, boundary values)
+- Test error conditions
+Follow the naming convention: [describe or reference existing tests]
+Use real values, not 'foo' and 'bar'.
+Write Integration Tests
+Write integration tests for [describe the flow, e.g., user signup ? email verification ? login]. Test the full flow end-to-end including:
+- Database interactions (use test DB or transactions)
+- API calls (real or mock external APIs)
+- State changes
+- Error scenarios (what if a step fails?)
+Improve Test Coverage
+@workspace Analyze the test coverage of #file:X. Identify:
+1. Functions/branches with no tests
+2. Edge cases not covered
+3. Error paths not tested
+Write the missing tests. Prioritize by risk (most critical paths first).
+Generate Test Data
+Generate realistic test data/fixtures for [describe the model/schema]. Create:
+- 5 normal/valid examples
+- 3 edge case examples (long strings, special characters, min/max values)
+- 3 invalid examples (for testing validation)
+Use realistic-looking data, not lorem ipsum. Format as [JSON/factory/fixture file].
+Mock This Dependency
+Show me how to mock [external service/database/API] in tests for #file:X using [test framework]. I want to test both success and failure scenarios. Show the mock setup and at least two test cases.
+9. Frontend-Specific Prompts
+Build a Component
+Create a [React/Vue/Svelte/etc.] component for [describe what it should render and do]. Props:
+- [prop1]: [type] — [description]
+- [prop2]: [type] — [description]
+Requirements: responsive, accessible, follows existing component patterns in this project. Look at #file:ExistingComponent for style reference.
+Fix Layout/CSS Issue
+This element should [describe expected layout] but instead it [describe actual layout]. The component is in #file:X and the styles are in #file:Y.
+Don't just fix the symptom — explain what's causing the layout issue and how the fix works.
+Optimize React Renders
+#file:X is re-rendering too often. Analyze it and:
+1. Identify what's causing unnecessary re-renders
+2. Show where to add React.memo, useMemo, or useCallback
+3. Check if state is stored at the right level
+4. Flag any expensive operations in the render path
+Don't add memoization everywhere — only where it actually matters.
+Convert Design to Code
+I have a design that looks like this: [describe or paste screenshot description]
+Build it using [React + Tailwind / Vue + CSS / etc.]. Make it:
+- Responsive (mobile-first)
+- Accessible (proper semantics, ARIA where needed)
+- Match the design as closely as possible
+Use the existing design tokens/theme from this project.
+State Management Help
+I'm managing [describe the state] in #file:X and it's getting messy. Should I use [local state / context / Redux / Zustand / etc.]? Explain the trade-offs for this specific case and refactor the code to use the recommended approach.
+Form with Validation
+Create a form for [describe the form purpose] with these fields:
+- [field1]: [type], [validation rules]
+- [field2]: [type], [validation rules]
+Use [form library — React Hook Form / Formik / etc. or native]. Include inline error messages, loading state on submit, and success/error handling. Follow existing form patterns in this project.
+10. Backend-Specific Prompts
+Design a REST API
+Design REST API endpoints for [feature/resource]. For each endpoint:
+- Method + Path
+- Request body/params
+- Response (success and error)
+- Status codes
+- Auth requirements
+Follow REST conventions and the patterns in this project. Don't implement yet — just the design.
+Database Query Optimization
+This query is slow: [paste query or reference #file]
+The table has approximately [N] rows.
+1. Explain why it's slow
+2. Show the optimized version
+3. What indexes would help?
+4. Are there any application-level changes that could reduce load?
+Add Authentication
+Add [JWT / session / OAuth] authentication to #file:X.
+Include:
+- Login endpoint
+- Token generation and validation
+- Middleware for protected routes
+- Token refresh mechanism
+- Proper password hashing
+Follow OWASP guidelines. No plaintext secrets.
+Add Input Validation
+Add proper input validation to #file:X using [Zod / Joi / class-validator / Pydantic / etc.].
+For each endpoint/function:
+- Validate all inputs (type, format, range, length)
+- Return clear error messages
+- Sanitize inputs to prevent injection
+- Handle unexpected fields gracefully
+Background Job / Queue
+I need to move [describe the slow/heavy operation] to a background job. Design the solution using [Bull / Celery / Sidekiq / etc.] or suggest the right tool for this project.
+Include: job definition, queue setup, retry logic, error handling, and how to monitor/debug failed jobs.
+Add Caching
+[describe what's slow or called repeatedly]
+Add caching using [Redis / in-memory / etc.]. Include:
+- What to cache and for how long
+- Cache invalidation strategy (when to clear/update the cache)
+- How to handle cache misses gracefully
+- Cache key naming convention
+Error Response Standardization
+@workspace Review all API error responses and standardize them. Create:
+1. A consistent error response format (e.g., {error: {code, message, details}})
+2. A central error handling middleware
+3. Custom error classes for common scenarios
+4. Update all endpoints to use the new format
+Don't break any existing client expectations — flag if a change would.
+11. DevOps & Deployment
+Dockerize This Project
+@workspace Create a production-ready Docker setup for this project:
+1. Dockerfile with multi-stage build
+2. docker-compose.yml for local development (app + database + any services)
+3. .dockerignore
+4. Environment variable handling
+Optimize for small image size and fast builds.
+Infrastructure as Code
+Write Terraform/CloudFormation/Pulumi for deploying this project to [AWS/GCP/Azure]. Include:
+- Compute (container service, serverless, or VM)
+- Database
+- Networking (VPC, security groups)
+- Environment variables and secrets
+Use the simplest setup that works for a small team.
+Monitoring & Alerting Setup
+Set up monitoring for this project. I want:
+- Health check endpoint
+- Key metrics to track (response time, error rate, CPU, memory)
+- Log format that's parseable (structured JSON logging)
+- Alert rules (what to alert on and thresholds)
+Use [Prometheus / Datadog / CloudWatch / etc.] and the project's existing logging.
+Environment Setup Script
+Write a setup script for new developers joining this project. It should:
+- Check prerequisites (Node, Python, Docker, etc.)
+- Install dependencies
+- Set up local database
+- Create .env from .env.example
+- Run migrations
+- Verify everything works
+Print clear error messages if anything fails.
+12. Refactoring
+Extract Reusable Code
+#file:X and #file:Y have similar/duplicate logic. Extract the common parts into a shared module without changing behavior. Show:
+1. The extracted module
+2. Updated file X
+3. Updated file Y
+4. How you'd verify nothing broke
+Simplify Complex Function
+This function in #file:X is too complex (too many branches, too long, hard to follow). Refactor it to be more readable. Rules:
+- Same behavior, same public interface
+- Break into smaller functions if it helps, but don't over-abstract
+- Early returns over deep nesting
+- Name variables to explain what's happening
+Modernize Legacy Code
+Modernize #file:X from [old pattern] to [new pattern]. Examples:
+- Callbacks ? async/await
+- Class components ? functional components with hooks
+- var ? const/let
+- CommonJS ? ES modules
+Do it incrementally — each change should be independently verifiable. Same behavior throughout.
+Split a Large File
+#file:X is too large ([N] lines). Suggest how to split it into separate files/modules. For each proposed file:
+- Name and purpose
+- What code moves into it
+- What imports/exports change
+Don't split just by size — split by responsibility. Implement after I approve the plan.
+Rename and Reorganize
+The naming in #file:X is inconsistent/confusing. Suggest better names for:
+- Functions
+- Variables
+- Types/interfaces
+For each rename: current name ? proposed name ? why. Then apply all renames and update every reference in the codebase.
+13. Learning & Understanding
+Explain Like I'm Junior
+Explain [concept/pattern/library] in simple terms. Don't assume I know jargon. Give me:
+1. What it is (one sentence)
+2. Why it exists (what problem it solves)
+3. A simple real-world analogy
+4. A minimal code example
+5. When to use it and when NOT to use it
+Compare Options
+I need to choose between [option A] and [option B] for [use case]. Compare them:
+- Performance
+- Ease of use
+- Community/maintenance
+- Fits this project? (look at #file:package.json or the existing stack)
+Give me a recommendation with reasoning. Don't just list pros/cons — tell me which to pick.
+What Does This Library Do?
+I see [library name] in the dependencies. Explain:
+1. What it does
+2. Why this project uses it
+3. How it's used here (find actual usage in @workspace)
+4. Are there newer/better alternatives?
+5. Could we remove it?
+Architecture Decision
+I need to decide on the architecture for [describe feature/system]. Requirements:
+- [Requirement 1]
+- [Requirement 2]
+- [Constraint: team size, timeline, etc.]
+Give me 2-3 options with trade-offs. For each option: a simple diagram (text/ASCII), the main risk, and effort to implement. Recommend one.
+Teach Me This Pattern
+@workspace I see [pattern name, e.g., repository pattern, middleware chain, observer] used in this project. Explain:
+1. What the pattern is
+2. Where exactly it's used in this codebase (file references)
+3. Why it was chosen here
+4. How to extend it (if I need to add a new [model/route/handler])
+Code Reading Guide
+I'm new to this codebase. Give me a reading order — which files should I read first to understand this project? List them in order with a one-line summary of what I'll learn from each. Skip config files and boilerplate — focus on the core logic.
+14. Quick One-Liners (Copy-Paste Ready)
+These are short prompts for common daily tasks. Just copy, paste, and adapt.
+Add types
+Add TypeScript types to #file:X. Don't change any logic, just add types. Use strict types — no 'any'.
+Console cleanup
+@workspace Find and list all console.log, console.warn, console.error, and debugger statements that shouldn't be in production code.
+Unused imports
+Remove all unused imports from #file:X.
+Add error handling
+Add proper error handling to #file:X. Catch specific errors, not generic ones. Log useful context. Don't swallow errors silently.
+Environment check
+@workspace Are there any hardcoded URLs, API keys, passwords, or environment-specific values that should be in environment variables?
+Naming check
+Review the naming in #file:X. Flag anything that's misleading, too vague, or inconsistent with the rest of the codebase. Suggest better names.
+TODOs audit
+@workspace Find all TODO, FIXME, HACK, and XXX comments. List them with file, line, and the comment text. Sort by severity.
+Generate .gitignore
+Generate a .gitignore for this project based on the tech stack. Include IDE files, OS files, build outputs, and dependency directories.
+Package.json cleanup
+Review #file:package.json. Flag: unused dependencies, dependencies that should be devDependencies (and vice versa), outdated major versions, and missing scripts.
+API response typing
+Generate TypeScript types for this API response: [paste JSON response]. Make optional fields optional. Use unions for constrained values.
+README update
+Update the README to accurately reflect the current state of the project. Include: what it does, how to set up, how to run, how to test, and how to deploy.
+Explain this regex
+Explain this regex in plain English, step by step: [paste regex]
+Convert JSON to type
+Convert this JSON to a [TypeScript interface / Python dataclass / Go struct / Rust struct]: [paste JSON]
+One-line summary
+Give me a one-line summary of what each file in [folder] does. Just filename: purpose. No details.
+Find duplicate logic
+@workspace Find code that does the same thing in multiple places. List each group of duplicates with file locations.
+Migration safety check
+Is this database migration safe to run on a table with [N] rows in production? Flag any locking issues, data loss risks, or performance concerns.
+Cron expression help
+Write a cron expression that runs [describe schedule]. Explain each field. Give me 3 example run times to verify.
+Make this async
+Convert this synchronous code to async/await. Handle errors with try/catch. Don't change the logic:
+[paste code or #file reference]
+Add loading/error states
+This component only handles the success case. Add loading state, error state, and empty state handling to #file:X.
+Generate env example
+@workspace Create a .env.example file based on all environment variables used in this project. Add a comment explaining each one. Don't include actual values.
+15. Power User Tips
+How to Get Better Responses
+1. Be specific — "add input validation to the signup endpoint" beats "improve this code".
+2. Give context — always reference files with #file or @workspace. The AI can't read your mind.
+3. Set constraints — "don't change the public API", "keep it under 50 lines", "use existing patterns".
+4. One thing at a time — don't ask to "refactor, add tests, and optimize" in one prompt. Chain them.
+5. Show examples — "format the output like this: [example]" is clearer than describing the format.
+6. Say what you DON'T want — "no comments", "no console.logs", "don't add new dependencies".
+7. Reference existing code — "follow the pattern in #file:auth.ts" gives a concrete style to match.
+8. Ask for plans first — for big changes, get a plan before any code. It saves tokens and time.
+Prompt Chaining (Multi-Step Workflows)
+Don't try to do everything in one prompt. Chain them:
+Step 1: "Analyze #file:X and list all the problems" (understand first)
+Step 2: "Fix problem #3 from the list above" (targeted fix)
+Step 3: "Write tests for the fix you just made" (verify)
+Step 4: "Review everything for side effects" (safety check)
+Each prompt builds on the previous one and keeps the AI focused.
+When the AI Gets Stuck or Gives Bad Answers
+1. Rephrase — same question, different words. Sometimes the AI interprets your prompt differently.
+2. Break it down — if the task is too complex, split it into smaller pieces.
+3. Give an example — show input ? expected output.
+4. Start a new chat — long conversations accumulate confusion. Fresh context helps.
+5. Switch models — try a different model (GPT-4o vs Claude vs Gemini) for different perspectives.
+6. Be direct — "That's wrong. The issue is [X], not [Y]. Try again with this constraint: [Z]".
+7. Use thinking models — for complex logic problems, switch to a reasoning model.
+Keyboard Shortcuts Worth Knowing
+Copilot: Cmd+I (inline edit), Cmd+Shift+I (chat), Tab (accept suggestion), Esc (dismiss).
+Cursor: Cmd+K (inline edit), Cmd+L (chat), Cmd+I (composer), Tab (accept).
+Windsurf: Cmd+L (Cascade chat), Cmd+I (inline edit), Tab (accept).
+Learn these — they're faster than clicking buttons.
+Rules File Template
+Create a rules file in your project root (.cursorrules, .windsurfrules, or .github/copilot-instructions.md) with:
+- Language and framework versions (e.g., "TypeScript 5.x, React 19, Node 22")
+- Coding conventions (e.g., "Use functional components, prefer composition over inheritance")
+- Naming conventions (e.g., "camelCase for variables, PascalCase for components")
+- File structure rules (e.g., "One component per file, co-locate tests")
+- Things to avoid (e.g., "No default exports, no any types, no console.log")
+- Testing expectations (e.g., "Use Vitest, test files next to source files")
+Keep it under 50 lines. The AI reads this with every prompt, so brevity matters.
+16. Advanced Prompts
+System Design Session
+I'm building [describe system]. Help me design it:
+1. Break it into services/components
+2. Define the data models
+3. Define the API contracts between components
+4. Identify potential failure points
+5. Suggest the tech stack (justify each choice)
+Constraints: [team size, timeline, scale requirements]
+Start with a high-level diagram (ASCII), then drill down.
+Load Testing Plan
+Design a load test plan for this project's API:
+1. Which endpoints to test (prioritize by traffic)
+2. Expected load (requests per second)
+3. Test scenarios (normal load, spike, sustained peak)
+4. What to measure (latency, error rate, throughput)
+5. Write the test script using [k6 / Artillery / Locust / etc.]
+Data Migration Script
+I need to migrate data from [old format/schema/system] to [new format/schema/system].
+Write a migration script that:
+- Handles all edge cases in the data
+- Can be run multiple times safely (idempotent)
+- Has a dry-run mode
+- Logs progress and errors
+- Can be rolled back
+Test data: [provide sample or reference]
+Implement Rate Limiting
+Add rate limiting to this API. Requirements:
+- [X] requests per [minute/hour] per [user/IP]
+- Return 429 with Retry-After header
+- Use [Redis / in-memory / etc.] as the store
+- Don't rate-limit health checks or internal endpoints
+- Log rate-limited requests
+Follow the existing middleware pattern in this project.
+WebSocket Implementation
+Add real-time functionality to this project using WebSockets. I need:
+- Connection handling (connect, disconnect, reconnect)
+- Event: [describe events, e.g., 'new message', 'status update']
+- Authentication for WebSocket connections
+- Handle connection drops gracefully
+Use [Socket.io / ws / native WebSocket] and follow existing patterns.
+Multi-tenant Support
+This project is single-tenant. I need to make it multi-tenant. Options:
+1. Database per tenant
+2. Schema per tenant
+3. Shared tables with tenant_id column
+Analyze this project and recommend the best approach. Then create a migration plan that won't break existing functionality.
+Implement Search
+Add search functionality for [describe what's searchable]. Requirements:
+- Full-text search across [fields]
+- Filters: [list filterable fields]
+- Sorting options
+- Pagination
+- Typo tolerance (nice to have)
+Use [PostgreSQL full-text / Elasticsearch / Algolia / Meilisearch] — recommend the best fit for this project's scale.
+17. Troubleshooting the AI Tools Themselves
+Common Issues and Fixes
+"The AI doesn't see my latest changes"
+? Save all files first. The AI reads from disk, not unsaved buffers.
+
+"The AI keeps hallucinating code that doesn't exist"
+? Be more specific with file references. Use #file:exact-name instead of describing files.
+
+"Responses are getting worse as the chat gets longer"
+? Start a new chat. Long conversations degrade quality as the context window fills up.
+
+"The AI changed things I didn't ask it to change"
+? Add explicit constraints: "Only modify the login function. Don't touch anything else."
+
+"@workspace isn't finding the right files"
+? The search/RAG step missed them. Manually attach files with #file instead.
+
+"The AI gives different answers each time"
+? That's normal (temperature). If you need consistency, ask it to follow a specific pattern or example.
+
+"The agent mode is making too many changes at once"
+? Break the task into smaller steps and approve each one before moving on.
+
+"Copilot/Cursor/Windsurf is slow"
+? Close unused tabs, start a fresh chat, or switch to a faster model for simple tasks.
